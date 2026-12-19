@@ -337,7 +337,7 @@ function reset(){
  journal=[];visited=new Set();once=new Set();aph=[];crumbs=[];flies=[];stomps=[];drops=[];parts=[];floats=[];bird=null;
  frog={x:pads[0].x,y:pads[0].y,a:PI,ph:'idle',t:0,tx:0,ty:0,cd:0};
  spider={x:web.x,y:web.y,a:0,cd:0,walk:0};
- npcs=[{id:'ant',x:anthill.x+62,y:anthill.y-58,a:2.4,line:0,lt:0},{id:'snail',x:1500,y:1300,a:0,line:0,lt:0,tx:1700,ty:1320},{id:'moth',x:lamp.x-20,y:lamp.y+80,a:0,line:0,lt:0},
+ npcs=[{id:'ant',x:anthill.x+62,y:anthill.y-58,a:2.4,line:0,lt:0},{id:'snail',x:1500,y:1300,a:0,line:0,lt:0,tx:1700,ty:1320,r:62},{id:'moth',x:lamp.x-20,y:lamp.y+80,a:0,line:0,lt:0,r:80},
   {id:'bee',hx:470,hy:2010,x:470,y:2010,a:0},{id:'cat',hx:490,hy:2150,x:490,y:2150,a:0},{id:'hop',hx:390,hy:1975,x:390,y:1975,a:-2.5},
   {id:'fly',x:web.x+Math.cos(-2.3)*100,y:web.y+Math.sin(-2.3)*100,a:.8,away:true}];
  events=EVENTS.map(e=>({h:e[0],text:e[1],c:e[2],done:false}));
@@ -397,7 +397,12 @@ function renderTasks(){
  $('tasks').innerHTML=html;$('later').textContent=later?later+' more later':'';taskDirty=false}
 function curTask(){let best=null;for(const k of tasks)if(k.s==='active'&&(!best||k.end<best.end))best=k;return best}
 function nearest(list,f=()=>true){let b=null,bd=1e9;for(const o of list){if(!f(o))continue;const d=hyp(o.x-P.x,o.y-P.y);if(d<bd){bd=d;b=o}}return b}
-function target(){if(race)return race.cd>0?null:flowers[race.fl[race.pi]];const k=curTask();if(!k)return favTarget();switch(k.id){
+function deliveryTarget(){if(!favors)return null;
+ if(favors.petal.s==='active'&&P.petal)return npcs[1];
+ if(favors.scout.s==='active'&&scout&&scout.follow)return anthill;
+ if(favors.moth.s==='active'&&flies.some(f=>f.follow))return npcs[2];
+ return null}
+function target(){if(race)return race.cd>0?null:flowers[race.fl[race.pi]];const dl=deliveryTarget();if(dl)return dl;const k=curTask();if(!k)return favTarget();switch(k.id){
  case'school':return door;
  case'dew':return nearest(dews,d=>!d.taken);
  case'aphid':return nearest(aph)||rose;
@@ -502,7 +507,7 @@ function use(){
  if(P.carry){P.carry=false;eat(15);stats.eaten++;sfx('munch');toast('Mmm, bread. The ants will not be pleased.');return}
  if(hour()>=19.5&&atHome()){endDay('home');return}
  if(canSip()){if(canCd>0){toast('Too fizzy! Wait a bit before the next sip.');return}canCd=25;eat(18);P.energy=1;P.sugar=12;sfx('sip');sfx('spark');burst(canHole.x,canHole.y,'#dff8ff',16,70,2.5);toast('Fizzy! Sugar rush: you move faster for a little while.','good');noteOnce('soda','Climbed the giant soda can and sipped from the straw. Bubbles went up my nose!');return}
- if(P.perch>=0&&favors.petal.s==='active'&&!P.petal){P.petal=flowers[P.perch].name;sfx('pick');toast('You plucked a '+P.petal+' petal. Take it to the snail!');taskDirty=true;return}
+ if(P.perch>=0&&favors.petal.s==='active'&&!P.petal){P.petal=flowers[P.perch].name;sfx('pick');toast('You plucked '+(/^[aeiou]/.test(P.petal)?'an ':'a ')+P.petal+' petal. Follow the blue arrow to the snail!');taskDirty=true;return}
  if(atDoor()){if(active('school')){if(hour()>=8)startClass();else toast('Bug School opens at 8 AM. Wait here, or come back soon.')}else toast(task('school').s==='done'?'School is out for today.':'The school door is closed.');return}
  const n=nearNPC();if(n){sfx('pick');openTalk(n)}
 }
@@ -1283,7 +1288,7 @@ function draw(dt){
   else if(hyp(P.x-web.x,P.y-web.y)<240&&state==='play')bubble(spider.x,spider.y-24,P.stuck?'Dinner is served…':hour()>=19.25?'Come out, come out, little dot…':'Come closer. I hardly ever bite.');
   // objective marker
   const tg=state==='play'?target():null;
-  if(tg){const s=w2s(tg.x,tg.y),m=46;const bob=Math.sin(T*5)*5;cx.fillStyle='#ffe08a';cx.strokeStyle='rgba(30,40,10,.8)';cx.lineWidth=3;
+  if(tg){const s=w2s(tg.x,tg.y),m=46;const bob=Math.sin(T*5)*5;cx.fillStyle=deliveryTarget()===tg?'#9fe3ff':'#ffe08a';cx.strokeStyle='rgba(30,40,10,.8)';cx.lineWidth=3;
    if(s.x>m&&s.x<VW-m&&s.y>m+40&&s.y<VH-m){const y=s.y-(tg.r?Math.min(tg.r,70)*cam.z:20)-22+bob;cx.beginPath();cx.moveTo(s.x-11,y-14);cx.lineTo(s.x+11,y-14);cx.lineTo(s.x,y);cx.closePath();cx.stroke();cx.fill()}
    else{const cxs=VW/2,cys=VH/2,a=Math.atan2(s.y-cys,s.x-cxs);const k=Math.min((VW/2-m)/Math.abs(Math.cos(a)||1e-6),(VH/2-m)/Math.abs(Math.sin(a)||1e-6));const ax=cxs+Math.cos(a)*k,ay=cys+Math.sin(a)*k;cx.save();cx.translate(ax,ay);cx.rotate(a);cx.beginPath();cx.moveTo(18,0);cx.lineTo(-10,-13);cx.lineTo(-4,0);cx.lineTo(-10,13);cx.closePath();cx.stroke();cx.fill();cx.restore()}}
   const mash=P.stuck?P.struggle:favors.fly.freeing?favors.fly.m:-1;if(mash>=0){const w=160,x=VW/2-w/2,y=VH/2+60;cx.fillStyle='rgba(0,0,0,.5)';rrect(cx,x,y,w,14,7);cx.fill();cx.fillStyle='#fff';rrect(cx,x+2,y+2,(w-4)*clamp(mash,0,1),10,5);cx.fill()}
@@ -1316,6 +1321,7 @@ function hud(){
  else if(hintStep===0)pr=isTouch?'Drag on the screen to walk':'WASD or arrow keys to walk';
  else if(hintStep===1)pr=K('Space')+' to fly. Your wings tire, so land to rest.';
  else if(hintStep===2)pr='Follow the yellow arrow to your next task';
+ else if(deliveryTarget()&&!nearNPC())pr='Follow the blue arrow to deliver it';
  const el=$('prompt');if(el.textContent!==pr)el.textContent=pr;el.style.opacity=pr&&!paused&&state==='play'?1:0;
 }
 function drawMini(){const s=mini.width/WW;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#6fa43e';mg.fillRect(0,0,mini.width,mini.height);mg.scale(s,s);
